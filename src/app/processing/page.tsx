@@ -103,7 +103,7 @@ export default function ProcessingPage() {
   }, [isGenerating]);
 
   const progressPercent = isGenerating
-    ? Math.min(92, Math.max(40, 40 + Math.round((elapsedSeconds / 85) * 52)))
+    ? Math.min(92, Math.max(40, 40 + Math.round((elapsedSeconds / 115) * 52)))
     : Math.round((completedCount / PROCESSING_STAGES.length) * 100);
 
   return (
@@ -240,7 +240,7 @@ export default function ProcessingPage() {
                         {isActive && !isSessionDemo && elapsedSeconds >= 8
                           ? `Reasoning model is analyzing ${
                               pendingSessionResult?.transcript.length || ""
-                            } transcript segments (${elapsedSeconds}s elapsed — can take up to 90s)...`
+                            } transcript segments (${elapsedSeconds}s elapsed — can take up to 2 min)...`
                           : stage.subtitle}
                       </p>
                     </div>

@@ -1,17 +1,46 @@
 "use client";
 
-import { Suspense, use } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { MeetingNotesView } from "@/components/notes/MeetingNotesView";
+import { useApp } from "@/context/AppContext";
 import { useMeetings } from "@/hooks";
+import { Meeting } from "@/types/meeting";
 
 function MeetingNotesContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { getMeetingById, isLoading } = useMeetings();
-  const meeting = getMeetingById(id);
+  const { services } = useApp();
+  const contextMeeting = getMeetingById(id);
+  const [directLookup, setDirectLookup] = useState<{
+    id: string;
+    meeting: Meeting | null;
+    done: boolean;
+  }>({ id: "", meeting: null, done: false });
 
-  if (isLoading) {
+  useEffect(() => {
+    if (isLoading || contextMeeting) return;
+    let active = true;
+    services.meetings
+      .getMeetingById(id)
+      .then((res) => {
+        if (active) setDirectLookup({ id, meeting: res, done: true });
+      })
+      .catch(() => {
+        if (active) setDirectLookup({ id, meeting: null, done: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, isLoading, contextMeeting, services.meetings]);
+
+  const isFetchingDirect =
+    !isLoading && !contextMeeting && !(directLookup.done && directLookup.id === id);
+  const meeting =
+    contextMeeting || (directLookup.id === id ? directLookup.meeting : null);
+
+  if (isLoading || isFetchingDirect) {
     return (
       <AppShell pageTitle="Loading Notes...">
         <div className="h-64 animate-pulse rounded-3xl border border-[#EAE8F4] bg-white" />
@@ -27,7 +56,7 @@ function MeetingNotesContent({ params }: { params: Promise<{ id: string }> }) {
             Meeting notes not found
           </h1>
           <p className="mt-2 text-sm text-[#68758A]">
-            This meeting may have been cleared when the demo workspace was reset.
+            This meeting may not exist on the active backend or may have been cleared.
           </p>
           <Link
             href="/dashboard"

@@ -13,6 +13,7 @@ import {
   FileText,
   Gavel,
   ListChecks,
+  Loader2,
   Lock,
   Mic,
   Monitor,
@@ -55,7 +56,10 @@ export function MeetingNotesView({
   meeting,
   readOnly = false,
 }: MeetingNotesViewProps) {
-  const { showToast } = useApp();
+  const { showToast, isDemoMode, generateMeetingSummary, isGeneratingSummaryFor } =
+    useApp();
+  const isGeneratingSummary = isGeneratingSummaryFor(meeting.id);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const { toggleItem, completedCount } = useActionItems(meeting.id);
   const {
     searchQuery: transcriptQuery,
@@ -118,6 +122,23 @@ export function MeetingNotesView({
       `Exported as .${format.toUpperCase()}`,
       `Downloaded ${safeName || "meeting-notes"}.${format}`
     );
+  };
+
+  const handleGenerateSummary = async () => {
+    if (isGeneratingSummary) return;
+    setSummaryError(null);
+    try {
+      await generateMeetingSummary(meeting.id);
+      showToast(
+        "AI notes ready",
+        "Adaption AI summary, decisions, and action items generated."
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to generate AI summary.";
+      setSummaryError(message);
+      showToast("Summary generation failed", message, "info");
+    }
   };
 
   const showSummary = activeTab === "all" || activeTab === "summary";
@@ -380,10 +401,45 @@ export function MeetingNotesView({
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#7966E8] shadow-xs">
-                    AI Generated
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!readOnly &&
+                      !isDemoMode &&
+                      !meeting.summaryDetails &&
+                      meeting.transcript.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={isGeneratingSummary}
+                          onClick={handleGenerateSummary}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#7966E8] to-[#8E7BF0] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
+                        >
+                          {isGeneratingSummary ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Generating Summary...
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="h-3.5 w-3.5" />
+                              Generate Summary
+                            </>
+                          )}
+                        </button>
+                      )}
+                    <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#7966E8] shadow-xs">
+                      {meeting.summaryDetails ? "AI Generated" : "Pending AI Summary"}
+                    </span>
+                  </div>
                 </div>
+                {isGeneratingSummary && (
+                  <p className="mt-3 rounded-xl border border-[#C9BEFF] bg-white/80 px-3.5 py-2 text-xs text-[#68758A]">
+                    Adaption AI is analyzing {meeting.transcript.length} transcript segments. Reasoning models typically take 30–90 seconds...
+                  </p>
+                )}
+                {summaryError && (
+                  <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-800">
+                    {summaryError}
+                  </p>
+                )}
                 <p className="mt-4 text-sm leading-relaxed text-[#26334A]">
                   {meeting.summary}
                 </p>
